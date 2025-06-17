@@ -12,6 +12,11 @@ const Reset = '\x1b[0m';
 const imageUrl = fs.readFileSync('./image.txt', 'utf8');
 const downloadPath = './images';
 
+const resizecConfig = {
+    length: 600,
+    width: 600,
+};
+
 const validExtensions = (filename) => {
     const extension = path.extname(filename);
     return includes(VALID_EXTNAMES, extension);
@@ -86,8 +91,8 @@ async function addBorderToImage(imageBuffer) {
     // Resize the image to 600 pixels width (maintaining aspect ratio)
     const resizedImageBuffer = await sharp(borderedImageBuffer)
         .resize(
-            600, // width
-            600 // height
+            resizecConfig.width, // width
+            resizecConfig.length // height
             // { fit: 'contain' } // options
         )
         .toBuffer();
