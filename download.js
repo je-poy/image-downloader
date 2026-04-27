@@ -3,8 +3,9 @@ const sharp = require('sharp');
 const fs = require('fs');
 const path = require('path');
 const { includes } = require('lodash');
+const https = require('https');
 
-const VALID_EXTNAMES = ['.jpg', '.jpeg', '.png'];
+const VALID_EXTNAMES = ['.jpg', '.jpeg', '.png', '.wep'];
 const FgGreen = '\x1b[32m';
 const FgRed = '\x1b[31m';
 const Reset = '\x1b[0m';
@@ -12,13 +13,21 @@ const Reset = '\x1b[0m';
 const imageUrl = fs.readFileSync('./image.txt', 'utf8');
 const downloadPath = './images';
 
+const agent = new https.Agent({
+    rejectUnauthorized: false, // WARNING: Do not use in production
+});
+
 const resizecConfig = {
     length: 600,
     width: 600,
 };
 
+const getExtension = (filename) => {
+    return path.extname(filename);
+};
+
 const validExtensions = (filename) => {
-    const extension = path.extname(filename);
+    const extension = getExtension(filename);
     return includes(VALID_EXTNAMES, extension);
 };
 
@@ -72,7 +81,7 @@ async function addBorderToImage(imageBuffer) {
     // const borderSize = (longerSide - shorterSide) / 2;
 
     // Add border to the image
-    const borderedImageBuffer = await image
+    let modImageBuffer = await image
         .resize(longerSide, longerSide, { fit: 'contain', background: 'white' })
         .extend({
             top: borderWidth,
@@ -89,7 +98,7 @@ async function addBorderToImage(imageBuffer) {
         .toBuffer();
 
     // Resize the image to 600 pixels width (maintaining aspect ratio)
-    const resizedImageBuffer = await sharp(borderedImageBuffer)
+    modImageBuffer = await sharp(modImageBuffer)
         .resize(
             resizecConfig.width, // width
             resizecConfig.length // height
@@ -97,9 +106,16 @@ async function addBorderToImage(imageBuffer) {
         )
         .toBuffer();
 
+    console.log('File Format', imageFormat);
+    if (imageFormat === 'png' || imageFormat === 'webp') {
+        modImageBuffer = await sharp(modImageBuffer)
+            .toFormat('jpeg')
+            .toBuffer();
+    }
+
     return {
         imageFormat,
-        imageBuffer: resizedImageBuffer,
+        imageBuffer: modImageBuffer,
         // imageBuffer: borderedImageBuffer,
     };
 }
@@ -117,6 +133,7 @@ async function downloadFile(url) {
                 method: 'GET',
                 url: imgUrl,
                 responseType: 'arraybuffer',
+                httpsAgent: agent,
             });
 
             let filePath = generateDlFilePath(imgUrl);
